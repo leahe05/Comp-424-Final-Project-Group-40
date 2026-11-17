@@ -37,6 +37,30 @@ class GreedyAgent(Agent):
         self.name = "GreedyAgent"
         self.rng = np.random.default_rng()
 
+    # def step(self, board, reserves, player, opponent):
+    #     """Return a Move for `player`: a move that wins at once; otherwise a random move after
+    #     which the opponent cannot win at once; otherwise, if every move lets the opponent win,
+    #     any random legal move.
+
+    #     Takes the same arguments as Agent.step.
+    #     """
+    #     moves = get_valid_moves(board, reserves, player)
+    #     safe = []                                   # moves after which the opponent cannot win at once
+    #     for mv in moves:
+    #         b, r = after(board, reserves, player, mv)
+    #         w = check_winner(b, player)
+    #         if w == player:
+    #             return mv                           # this move wins the game now
+    #         if w == opponent:
+    #             continue                            # lifting this piece uncovers the opponent's line
+    #         # Keep the move only if no reply of the opponent wins at once.
+    #         opponent_wins = any(check_winner(after(b, r, opponent, om)[0], opponent) == opponent
+    #                             for om in get_valid_moves(b, r, opponent))
+    #         if not opponent_wins:
+    #             safe.append(mv)
+    #     pool = safe or moves                        # every move loses at once: play any of them
+    #     return pool[int(self.rng.integers(len(pool)))]
+    
     def step(self, board, reserves, player, opponent):
         """Return a Move for `player`: a move that wins at once; otherwise a random move after
         which the opponent cannot win at once; otherwise, if every move lets the opponent win,
@@ -54,8 +78,18 @@ class GreedyAgent(Agent):
             if w == opponent:
                 continue                            # lifting this piece uncovers the opponent's line
             # Keep the move only if no reply of the opponent wins at once.
-            opponent_wins = any(check_winner(after(b, r, opponent, om)[0], opponent) == opponent
-                                for om in get_valid_moves(b, r, opponent))
+            opponent_wins = False
+
+            opponent_moves = get_valid_moves(b, r, opponent)
+
+            for om in opponent_moves:
+                next_board, next_reserves = after(b, r, opponent, om)
+                winner = check_winner(next_board, opponent)
+
+                if winner == opponent:
+                    opponent_wins = True
+                    break
+
             if not opponent_wins:
                 safe.append(mv)
         pool = safe or moves                        # every move loses at once: play any of them
