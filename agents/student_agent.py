@@ -24,16 +24,11 @@ class StudentAgent(Agent):
                player, opponent - your player number (1 or 2) and the other one.
         Agent.step in agents/agent.py explains each argument and the time limit.
         """
+    
 
-      
-      # get ag_piece count per row/col/diag
-      # 3 -> high win, must act (check rem block, empty? full? can place form reserve?
-      # can move from other block? if look below block is opp_piece check if results their win
-      # 2 -> nice, 3 -> eh
-
-      moves = get_valid_moves(board, reserves, player) 
-      curr_score = self.score_board(board, reserves, player, opponent);
-      move_order = sorted(moves, key=lambda m: self.score_move(board, reserves, player, opponent, m, curr_score), reverse=True)
+        moves = get_valid_moves(board, reserves, player) 
+        curr_score = self.score_board(board, reserves, player, opponent);
+        move_order = sorted(moves, key=lambda m: self.score_move(board, reserves, player, opponent, m, curr_score), reverse=True)
 
 
 
@@ -48,7 +43,7 @@ class StudentAgent(Agent):
       owners, sizes = top_view(board)
       score = 0
 
-      for line in LINES[4]:
+      for line in LINES[WIN_LENGTH]:
         opp_count = 0
         plyr_count = 0
         opp_large = False
@@ -100,6 +95,9 @@ class StudentAgent(Agent):
 
         
     def score_move(self, board, reserves, player, opponent, move, curr_score):
+        
+      # can move from other block? if look below block is opp_piece check if results their win
+
       
       trial_board, trial_reserves = copy_state(board, reserves)
       execute_move(trial_board, trial_reserves, player, move)
@@ -109,7 +107,7 @@ class StudentAgent(Agent):
 
       if ((curr_score - new_score) >= self.thold):
         rem = max(1, int(np.sum(reserves)))
-        return (new_score - (self.penalty * (MAX_PLIES/rem))))
+        return (new_score - (self.penalty * (MAX_PLIES/rem)))
       else:
         return new_score
 
