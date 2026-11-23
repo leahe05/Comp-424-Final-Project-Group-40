@@ -21,7 +21,7 @@ class SearchTimeout(Exception):
     """raised inside alpha_beta when the time budget runs out."""
 
 
-# ===================================================================== ADDED: Person 2's part
+# =====================================================================  this is place hodler for person 2
 LINE_WEIGHTS = (0, 1, 10, 100, 1000)   # value of a line holding 0..4 of one player's top pieces
 
 
@@ -65,7 +65,7 @@ def order_moves(board, reserves, player, moves):
     return moves
 
 
-# ===================================================================== ADDED: make / undo a move
+# =====================================================================  lea - added the prentend moves for alpha beta 
 def apply_move(board, reserves, player, move):
     #pretends to play a move on the board Because alpha-beta needs to pretend to play moves without actually changing the real game
     if move.src is None:                                  # placement from the reserve
@@ -143,7 +143,7 @@ class StudentAgent(Agent):
         if depth == 0: #if yes estimate how good the positon is 
             return evaluate(board, reserves, self.me, self.opp)
 
-        # ---- MAX node: our turn, we pick the HIGHEST score
+        # max node
         if maximizing:
             best_value = -INF
 
@@ -169,7 +169,7 @@ class StudentAgent(Agent):
 
             return best_value
 
-        #  MIN's move, mirrors MAX but its MIN
+        #  mins move, mirrors MAX but its MIN
         else:
             best_value = INF
 
@@ -194,7 +194,7 @@ class StudentAgent(Agent):
 
             return best_value
 
-    # ================================================================= ADDED: depth-limited alpha-beta
+    
     def alpha_beta_limited(self, board, reserves, moves, limit): # gives you best move and score so it applies alpha beta at each of its branches
    
   
@@ -219,7 +219,7 @@ class StudentAgent(Agent):
 
         return best_move, best_score
 
-    # ================================================================= ADDED: iterative deepening
+
     def iterative_deepening(self, board, reserves, start):
         # Get every legal move WE can make right now (the first layer of the tree).
         # except here we only need it once, for the root.
