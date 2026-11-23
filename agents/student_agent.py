@@ -2,7 +2,7 @@
 from agents.agent import Agent
 from store import register_agent
 from helpers import (Move, get_valid_moves, execute_move, check_winner,
-                     check_endgame, random_move, copy_state, top_view)
+                     check_endgame, random_move, copy_state, top_view, LINES)
 from constants import *
 import numpy as np
 import time
@@ -33,7 +33,7 @@ class StudentAgent(Agent):
 
       moves = get_valid_moves(board, reserves, player) 
       curr_score = self.score_board(board, reserves, player, opponent);
-      move_order = sorted(moves, (key=lambda m: self.score_move(board, reserves, player, opponent, m, curr_score)), reverse=True)
+      move_order = sorted(moves, key=lambda m: self.score_move(board, reserves, player, opponent, m, curr_score), reverse=True)
 
 
 
@@ -48,17 +48,15 @@ class StudentAgent(Agent):
       owners, sizes = top_view(board)
       score = 0
 
-      for line in helpers.LINES[4]:
+      for line in LINES[4]:
         opp_count = 0
-        my_count = 0
+        plyr_count = 0
         opp_large = False
         plyr_large = False
+        blocked = False
         for r, c in line:
-          if owners[r, c] == constants.OBSTACLE:
-            opp_count = 0
-            plyr_count = 0
-            opp_large = False
-            plyr_large = False
+          if owners[r, c] == OBSTACLE:
+            blocked = True
             break
           
           if owners[r, c] == player:
@@ -68,8 +66,11 @@ class StudentAgent(Agent):
           elif owners[r, c] == opponent:
             opp_count += 1
             if sizes[r, c] == LARGE:
-            opp_large = True
-  
+              opp_large = True
+
+        if blocked:
+          continue
+          
         if ((plyr_count == 3) and (opp_large == False)): # high win
           score += 100000
         elif ((opp_count == 3) and (plyr_large == False)): # high risk
@@ -89,11 +90,16 @@ class StudentAgent(Agent):
           score += 10000
         elif ((opp_large == True) and (plyr_large == False)):
           score -= 10000
-        
+
+      plyr_large_res = int(reserves[player, LARGE])
+      opp_large_res = int(reserves[opponent, LARGE])
+      score += 25 * (plyr_large_res - opp_large_res)
+
+      return score
+
+
         
     def score_move(self, board, reserves, player, opponent, move, curr_score):
-      # if (constants.MAX_PLIES) not met idk how to check this
-      
       
       trial_board, trial_reserves = copy_state(board, reserves)
       execute_move(trial_board, trial_reserves, player, move)
@@ -102,7 +108,8 @@ class StudentAgent(Agent):
       new_score = self.score_board(trial_board, trial_reserves, player, opponent)
 
       if ((curr_score - new_score) >= self.thold):
-        return (new_score - (self.penalty * (ply/constants.MAX_PLIES)
+        rem = max(1, int(np.sum(reserves)))
+        return (new_score - (self.penalty * (MAX_PLIES/rem))))
       else:
         return new_score
 
