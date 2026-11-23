@@ -37,7 +37,8 @@ class StudentAgent(Agent):
         # helpers.get_valid_moves / check_winner already respect them; your own
         # move generator and evaluation function must too.
         # TODO: replace with your search. Keep (time.perf_counter() - start) < STEP_TIME_LIMIT - margin.
-        return random_move(board, reserves, player)
+        #return random_move(board, reserves, player)
+        return move_order[0] if move_order else random_move(board, reserves, player)
 
     def score_board(self, board, reserves, player, opponent):
       owners, sizes = top_view(board)
