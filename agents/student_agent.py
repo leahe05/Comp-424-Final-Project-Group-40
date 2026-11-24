@@ -3,15 +3,13 @@ from agents.agent import Agent
 from store import register_agent
 from helpers import (Move, get_valid_moves, execute_move, check_winner,
                      check_endgame, random_move, copy_state, top_view)
-from helpers import LINES                 # ADDED: every winning line, for the evaluation function
+from helpers import LINES                 # ADDED: every winning line, for the evaluation function this is for P2 so for the placeholder for eval func and ordering
 from constants import *
 import numpy as np
 import time
 
 #added variables we need
-TIME_BUDGET = 1.8          # seconds we allow ourselves per move (the limit is 2.0 s, 0.2 s safety margin  i should ask TA id 1.8 is better than 1.5
-                          
-                         
+TIME_BUDGET = 1.8          # seconds we allow ourselves per move (the limit is 2.0 s, 0.2 s safety margin  i should ask TA id 1.8 is better than 1.5               
 MAX_DEPTH = 20             # safety cap on iterative deepening
 WIN_SCORE = 1000000      # score of a won position (plus the depth left, so faster wins score higher)
 INF = float("inf")
