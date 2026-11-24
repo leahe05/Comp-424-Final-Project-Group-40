@@ -21,45 +21,90 @@ class SearchTimeout(Exception):
 
 # =====================================================================  this is place hodler for person 2
 LINE_WEIGHTS = (0, 1, 10, 100, 1000)   # value of a line holding 0..4 of one player's top pieces
-
+# ^I like this might use this
+#     if plyr_count: => if plyr_count != 0
+#            score += LINE_WEIGHTS[plyr_count]
+#        elif opp_count:
+#            score -= LINE_WEIGHTS[opp_count]
 
 def evaluate(board, reserves, player, opponent):
-    """PLACEHOLDER evaluation (Person 2 replaces this).
+      owners, sizes = top_view(board)
+      score = 0
 
-    Returns a score from `player`'s point of view: positive means `player` is better.
-    For now: every line still winnable by only one side scores LINE_WEIGHTS[count] for that
-    side. Lines through the obstacle are skipped (nobody can complete them).
-    """
-    owners, _ = top_view(board)
-    own = owners.tolist()
-    score = 0
-    for line in LINES[WIN_LENGTH]:
-        mine = 0
-        theirs = 0
+      for line in LINES[WIN_LENGTH]:
+        opp_count = 0
+        plyr_count = 0
+        opp_large = False
+        plyr_large = False
         blocked = False
         for r, c in line:
-            o = own[r][c]
-            if o == OBSTACLE:
-                blocked = True
-                break
-            if o == player:
-                mine += 1
-            elif o == opponent:
-                theirs += 1
-        if blocked or (mine and theirs):
-            continue                      # dead line: nobody can use it right now
-        if mine:
-            score += LINE_WEIGHTS[mine]
-        elif theirs:
-            score -= LINE_WEIGHTS[theirs]
-    return score
+          if owners[r, c] == OBSTACLE:
+            blocked = True
+            break
 
+          if owners[r, c] == player:
+            plyr_count += 1
+            if sizes[r, c] == LARGE:
+              plyr_large = True   
+          elif owners[r, c] == opponent:
+            opp_count += 1
+            if sizes[r, c] == LARGE:
+              opp_large = True
 
+        if blocked:
+          continue
+          
+        if ((plyr_count == 3) and (opp_large == False)): # high win
+          score += 100000
+        elif ((opp_count == 3) and (plyr_large == False)): # high risk
+          score -= 100000
+      
+        if (opp_count == 2):
+          score -= 1000
+        if (plyr_count == 2): # cancel out if equal
+          score += 1000
+        
+        if (opp_count == 1):
+          score -= 100
+        if (plyr_count == 1): # cancel out if equal
+          score += 100
+      
+        if ((plyr_large == True) and (opp_large == False)):
+          score += 10000
+        elif ((opp_large == True) and (plyr_large == False)):
+          score -= 10000
+
+      plyr_large_res = int(reserves[player, LARGE])
+      opp_large_res = int(reserves[opponent, LARGE])
+      score += 25 * (plyr_large_res - opp_large_res)
+
+      return score
+    """
+  def score_move(board, reserves, player, opponent, move, curr_score):
+      # can move from other block? if look below block is opp_piece check if results their win
+      trial_board, trial_reserves = copy_state(board, reserves)
+      execute_move(trial_board, trial_reserves, player, move)
+      
+      owners, sizes = top_view(trial_board)
+      new_score = self.score_board(trial_board, trial_reserves, player, opponent)
+
+      if ((curr_score - new_score) >= self.thold):
+        rem = max(1, int(np.sum(reserves)))
+        return (new_score - (self.penalty * (MAX_PLIES/rem)))
+      else:
+        return new_score
+        """
+          
 def order_moves(board, reserves, player, moves):
     """PLACEHOLDER move ordering (Person 2 replaces this).
 
     Return `moves` sorted best-first. Better ordering = more alpha-beta cutoffs = deeper search.
     """
+    ms = get_valid_moves(board, reserves, player) 
+    curr_score = self.score_board(board, reserves, player, opponent);
+    #moves = sorted(ms, key=lambda m: self.score_move(board, reserves, player, opponent, m, curr_score), reverse=True)
+    moves = sorted(ms, key=lambda m: evaluate(board, reserves, player, opponent), reverse=True)
+
     return moves
 
 
@@ -109,13 +154,6 @@ class StudentAgent(Agent):
         Agent.step in agents/agent.py explains each argument and the time limit.
         """
     
-
-        moves = get_valid_moves(board, reserves, player) 
-        curr_score = self.score_board(board, reserves, player, opponent);
-        move_order = sorted(moves, key=lambda m: self.score_move(board, reserves, player, opponent, m, curr_score), reverse=True)
-
-
-
         start = time.perf_counter()
         # ALLOW_MOVES and WIN_LENGTH (from constants) are the rule flags of this game.
         # helpers.get_valid_moves / check_winner already respect them; your own
@@ -277,79 +315,9 @@ class StudentAgent(Agent):
 
         # return the best move from the deepest round that finished in time
         return best_move
-        # TODO: replace with your search. Keep (time.perf_counter() - start) < STEP_TIME_LIMIT - margin.
-        #return random_move(board, reserves, player)
-        return move_order[0] if move_order else random_move(board, reserves, player)
-
-    def score_board(self, board, reserves, player, opponent):
-      owners, sizes = top_view(board)
-      score = 0
-
-      for line in LINES[WIN_LENGTH]:
-        opp_count = 0
-        plyr_count = 0
-        opp_large = False
-        plyr_large = False
-        blocked = False
-        for r, c in line:
-          if owners[r, c] == OBSTACLE:
-            blocked = True
-            break
-          
-          if owners[r, c] == player:
-            plyr_count += 1
-            if sizes[r, c] == LARGE:
-              plyr_large = True   
-          elif owners[r, c] == opponent:
-            opp_count += 1
-            if sizes[r, c] == LARGE:
-              opp_large = True
-
-        if blocked:
-          continue
-          
-        if ((plyr_count == 3) and (opp_large == False)): # high win
-          score += 100000
-        elif ((opp_count == 3) and (plyr_large == False)): # high risk
-          score -= 100000
-      
-        if (opp_count == 2):
-          score -= 1000
-        if (plyr_count == 2): # cancel out if equal
-          score += 1000
-        
-        if (opp_count == 1):
-          score -= 100
-        if (plyr_count == 1): # cancel out if equal
-          score += 100
-      
-        if ((plyr_large == True) and (opp_large == False)):
-          score += 10000
-        elif ((opp_large == True) and (plyr_large == False)):
-          score -= 10000
-
-      plyr_large_res = int(reserves[player, LARGE])
-      opp_large_res = int(reserves[opponent, LARGE])
-      score += 25 * (plyr_large_res - opp_large_res)
-
-      return score
+    
 
 
         
-    def score_move(self, board, reserves, player, opponent, move, curr_score):
-        
-      # can move from other block? if look below block is opp_piece check if results their win
-
-      
-      trial_board, trial_reserves = copy_state(board, reserves)
-      execute_move(trial_board, trial_reserves, player, move)
-      
-      owners, sizes = top_view(trial_board)
-      new_score = self.score_board(trial_board, trial_reserves, player, opponent)
-
-      if ((curr_score - new_score) >= self.thold):
-        rem = max(1, int(np.sum(reserves)))
-        return (new_score - (self.penalty * (MAX_PLIES/rem)))
-      else:
-        return new_score
+  
 
