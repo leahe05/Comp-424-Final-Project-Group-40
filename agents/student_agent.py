@@ -9,9 +9,9 @@ import numpy as np
 import time
 
 #added variables we need
-TIME_BUDGET = 1.8          # seconds we allow ourselves per move (the limit is 2.0 s, 0.2 s safety margin  i should ask TA id 1.8 is better than 1.5               
+TIME_BUDGET = 1.7         # seconds we allow ourselves per move (the limit is 2.0 s, 0.2 s safety margin  i should ask TA id 1.8 is better than 1.5               
 MAX_DEPTH = 20             # safety cap on iterative deepening
-WIN_SCORE = 1000000      # score of a won position (plus the depth left, so faster wins score higher)
+WIN_SCORE = 1000000000     # score of a won position (plus the depth left, so faster wins score higher)
 INF = float("inf")
 
 
@@ -19,7 +19,85 @@ class SearchTimeout(Exception):
     """raised inside alpha_beta when the time budget runs out."""
 
 
-# =====================================================================  this is place hodler for person 2
+# --------------------------------------------------------------------- helper func
+
+# flattening everything into indices cell by cell instead o a tuple (row col)
+def build_flat_lines():
+    flat_lines = []
+
+    for line in LINES[WIN_LENGTH]:
+        flat_line = []
+
+        for row, col in line:
+            index = row * BOARD_SIZE + col
+            flat_line.append(index)
+
+        flat_lines.append(tuple(flat_line))
+
+    return flat_lines
+
+FLAT_LINES = build_flat_lines()
+
+
+#does the same job as top view , top piecse uses regular python lists instead 
+#the indices of the lists(own, sz) are teh board cell postion and the value 
+#is which player is on the cell for own and which size object is on the cell for sz
+
+#accessing a flat python list using one index is cheaper than indexing a multidimensional numpy array
+#stead of performing several numpy operations to find the largest visible piece you simply loop through the 16 cells 
+def top_pieces(board):
+    own = [EMPTY] * 16
+    sz = [-1] * 16
+    
+    for i, stack in enumerate(board.reshape(16, 3).tolist()):
+        if stack[SMALL] == OBSTACLE:          # the obstacle fills all 3 slots
+            own[i] = OBSTACLE
+        elif stack[LARGE] != EMPTY:           # check the biggest slot first, it is the one on top
+            own[i] = stack[LARGE]
+            sz[i] = LARGE
+        elif stack[MEDIUM] != EMPTY:
+            own[i] = stack[MEDIUM]
+            sz[i] = MEDIUM
+        elif stack[SMALL] != EMPTY:
+            own[i] = stack[SMALL]
+            sz[i] = SMALL
+    return own, sz
+
+# same job as check winner but uses our list method (own)
+#  checks both players in  one  pass over the lines with plain loops 
+def find_winner(own, last_mover, other):
+    mover_won = False
+    for line in FLAT_LINES:
+        first = own[line[0]]                       # whoever owns the first cell of the line
+        if first != last_mover and first != other: # empty or obstacle: nobody can own this line
+            continue
+        for i in line:
+            if own[i] != first:                    # a cell that isn't theirs  line not complete
+                break
+        else:                                      # loop finished with no break = all cells are theirs
+            if first == other:
+                return other                       # the other player wins first (uncovering rule)
+            mover_won = True                       # keep looking the other player might also have a line
+    return last_mover if mover_won else 0
+
+ #pretends to play a move on the board Because alpha beta needs to pretend to play moves without actually changing the real game
+def apply_move(board, reserves, player, move):
+    if move.src is None:                                  # placement from the reserve
+        reserves[player, move.size] -= 1
+    else:                                                 # board move: lift it from src
+        board[move.src[0], move.src[1], move.size] = EMPTY
+    board[move.dest[0], move.dest[1], move.size] = player
+
+#undo the move we pretended to make cuz we want the og board state 
+def undo_move(board, reserves, player, move):
+    board[move.dest[0], move.dest[1], move.size] = EMPTY
+    if move.src is None:
+        reserves[player, move.size] += 1
+    else:
+        board[move.src[0], move.src[1], move.size] = player
+
+
+# =====================================================================  evaluation function
 LINE_WEIGHTS = (0, 1, 10, 100, 1000)   # value of a line holding 0..4 of one player's top pieces
 # ^I like this might use this
 #     if plyr_count: => if plyr_count != 0
@@ -27,58 +105,62 @@ LINE_WEIGHTS = (0, 1, 10, 100, 1000)   # value of a line holding 0..4 of one pla
 #        elif opp_count:
 #            score -= LINE_WEIGHTS[opp_count]
 
-def evaluate(board, reserves, player, opponent):
-      owners, sizes = top_view(board)
-      score = 0
 
-      for line in LINES[WIN_LENGTH]:
+def evaluate(own, sz, reserves, player, opponent): # we no longer call the board we call our lists
+    score = 0
+
+    for line in FLAT_LINES: #we now iterate over winning lines represented by flat indices instead of coordinate tuple
         opp_count = 0
         plyr_count = 0
         opp_large = False
         plyr_large = False
         blocked = False
-        for r, c in line:
-          if owners[r, c] == OBSTACLE:
-            blocked = True
-            break
 
-          if owners[r, c] == player:
-            plyr_count += 1
-            if sizes[r, c] == LARGE:
-              plyr_large = True   
-          elif owners[r, c] == opponent:
-            opp_count += 1
-            if sizes[r, c] == LARGE:
-              opp_large = True
+        for i in line:# since each cell is now represented by a single index we no longer need separate row and col variables
+            if own[i] == OBSTACLE: #same change here
+                blocked = True
+                break
+
+            if own[i] == player:
+                plyr_count += 1
+                if sz[i] == LARGE:
+                    plyr_large = True
+            elif own[i] == opponent:
+                opp_count += 1
+                if sz[i] == LARGE:
+                    opp_large = True
 
         if blocked:
-          continue
-          
-        if ((plyr_count == 3) and (opp_large == False)): # high win
-          score += 100000
-        elif ((opp_count == 3) and (plyr_large == False)): # high risk
-          score -= 100000
-      
-        if (opp_count == 2):
-          score -= 1000
-        if (plyr_count == 2): # cancel out if equal
-          score += 1000
-        
-        if (opp_count == 1):
-          score -= 100
-        if (plyr_count == 1): # cancel out if equal
-          score += 100
-      
+            continue
+
+        if ((plyr_count == WIN_LENGTH - 1) and (opp_large == False)): # high win. Lea: I changed it to dynamic win length it migth be useless but its mroe intuitive
+            score += 100000
+        elif ((opp_count == WIN_LENGTH - 1) and (plyr_large == False)): # high risk
+            score -= 100000
+
+        if (opp_count == WIN_LENGTH - 2):
+            score -= 1000
+        if (plyr_count == WIN_LENGTH - 2): # cancel out if equal
+            score += 1000
+
+        if WIN_LENGTH == 4: # this only applies to 4 in a row games cuz in a 3 in a row game 1 piece is already the winlength -2 which is above but this might ebe useless better safe than sorry
+            if (opp_count == 1):
+                score -= 100
+            if (plyr_count == 1): # cancel out if equal
+                score += 100
+
         if ((plyr_large == True) and (opp_large == False)):
-          score += 10000
+            score += 100 # i changed it from 10k to 100 cuz it was worht more than 2 piece in a line, teh agent would have overwhelming incentive to deploy large pieces early even if its not strategically necessary 
         elif ((opp_large == True) and (plyr_large == False)):
-          score -= 10000
+            score -= 100
 
-      plyr_large_res = int(reserves[player, LARGE])
-      opp_large_res = int(reserves[opponent, LARGE])
-      score += 25 * (plyr_large_res - opp_large_res)
+    plyr_large_res = int(reserves[player, LARGE])
+    opp_large_res = int(reserves[opponent, LARGE])
+    score += 25 * (plyr_large_res - opp_large_res)
 
-      return score
+    score = max(-(WIN_SCORE - 1), min(WIN_SCORE - 1, score)) # added this itll make the estimate strictly below winscore so a high guess is never mistaken for a force win
+
+    return score
 
 
 def order_moves(board, reserves, player, moves):
@@ -89,23 +171,7 @@ def order_moves(board, reserves, player, moves):
     return moves
 
 
-# =====================================================================  lea - added the prentend moves for alpha beta 
-def apply_move(board, reserves, player, move):
-    #pretends to play a move on the board Because alpha-beta needs to pretend to play moves without actually changing the real game
-    if move.src is None:                                  # placement from the reserve
-        reserves[player, move.size] -= 1
-    else:                                                 # board move: lift it from src
-        board[move.src[0], move.src[1], move.size] = EMPTY
-    board[move.dest[0], move.dest[1], move.size] = player
 
-
-def undo_move(board, reserves, player, move):
-    #undo the move we pretended to make cuz we want the og board state 
-    board[move.dest[0], move.dest[1], move.size] = EMPTY
-    if move.src is None:
-        reserves[player, move.size] += 1
-    else:
-        board[move.src[0], move.src[1], move.size] = player
 
 
 @register_agent("student_agent")          # do not change this string
@@ -126,6 +192,7 @@ class StudentAgent(Agent):
         self.last_depth = 0               # deepest search depth that fully finished
         self.last_nodes = 0               # positions visited
         self.last_score = 0               # score of the chosen move
+
 
     def step(self, board, reserves, player, opponent):
         """Return the Move you want to play.
@@ -153,19 +220,22 @@ class StudentAgent(Agent):
             raise SearchTimeout
 
         # this is base case
-        if maximizing: # maximizing = true its MAAX's turn as Min just played 
+        if maximizing: # maximizing  if true its max's turn as Min just played 
             just_moved = self.opp
         else:
             just_moved = self.me
-        winner = check_winner(board, just_moved)          # also handles the uncovering rule
+
+        #changed the top view func to my helper func
+        own, sz = top_pieces(board)
+        winner = find_winner(own, just_moved, 3 - just_moved)   # same rule as check_winner  but we used our own cuz its faster
         if winner == self.me:
-            return WIN_SCORE + depth                      # we won +depth cuz its makes you win faster 
+            return WIN_SCORE + depth                      # we won +depth cuz its makes you win faster
         if winner == self.opp:
             return -(WIN_SCORE + depth)                   # they won
 
-        # if no one won have i reached my search limit 
-        if depth == 0: #if yes estimate how good the positon is 
-            return evaluate(board, reserves, self.me, self.opp)
+        # if no one won have i reached my search limit
+        if depth == 0: #if yes estimate how good the positon is
+            return evaluate(own, sz, reserves, self.me, self.opp)
 
         #  max node our turn, we pick the HIGHEST score
         if maximizing:
@@ -222,7 +292,7 @@ class StudentAgent(Agent):
     def alpha_beta_limited(self, board, reserves, moves, limit): # gives you best move and score so it applies alpha beta at each of its branches
    
   
-        board, reserves = copy_state(board, reserves)   # if we time out midway, these half-changed copies are just thrown away
+        board, reserves = copy_state(board, reserves)   # if we time out midway these half changed copies are just thrown away
         alpha = -INF
         beta = INF
         best_move = moves[0]
@@ -230,7 +300,7 @@ class StudentAgent(Agent):
 
         for move in moves:
             apply_move(board, reserves, self.me, move)       # play our move
-            # opponent replies next, with limit - 1 moves left to look ahead
+            # opponent replies next
             # (alpha_beta itself checks if this move already won or lost the game)
             score = self.alpha_beta(board, reserves, limit - 1, alpha, beta, False)
             undo_move(board, reserves, self.me, move)        # put the board back
