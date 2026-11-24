@@ -9,11 +9,11 @@ import numpy as np
 import time
 
 #added variables we need
-TIME_BUDGET = 1.5          # seconds we allow ourselves per move (the limit is 2.0 s)
-NEXT_DEPTH_CUTOFF = 0.4    # don't start a new depth after 40% of the budget is used:
-                           # the next depth usually takes many times longer than the last one
+TIME_BUDGET = 1.8          # seconds we allow ourselves per move (the limit is 2.0 s, 0.2 s safety margin  i should ask TA id 1.8 is better than 1.5
+                          
+                         
 MAX_DEPTH = 20             # safety cap on iterative deepening
-WIN_SCORE = 1_000_000      # score of a won position (plus the depth left, so faster wins score higher)
+WIN_SCORE = 1000000      # score of a won position (plus the depth left, so faster wins score higher)
 INF = float("inf")
 
 
@@ -125,7 +125,7 @@ class StudentAgent(Agent):
         
         #2 sec move limit 
         self.nodes += 1
-        if time.perf_counter() > self.deadline:
+        if time.perf_counter()> self.deadline:
             raise SearchTimeout
 
         # this is base case
@@ -143,9 +143,9 @@ class StudentAgent(Agent):
         if depth == 0: #if yes estimate how good the positon is 
             return evaluate(board, reserves, self.me, self.opp)
 
-        # max node: our turn so we pick the highest score
+        #  max node our turn, we pick the HIGHEST score
         if maximizing:
-            best_value = -INF
+            best_value= -INF
 
             moves = get_valid_moves(board, reserves, self.me) # generate children
             if not moves:                                 # no legal move = we lose (referee rule)
@@ -227,7 +227,7 @@ class StudentAgent(Agent):
 
         # if we somehow have no legal moves
         if not moves:                  
-            # just return any move so step() doesnt crash
+            # just return any move so step() doesnt crash this shoudl lowkey be dead code but its liek an extrea precaustion
             return random_move(board, reserves, self.me)
 
 
@@ -258,10 +258,6 @@ class StudentAgent(Agent):
 
                 if abs(best_score) >= WIN_SCORE:
                     break                 # found a forced win or loss going deeper won't change it
-
-    
-                if time.perf_counter() - start > NEXT_DEPTH_CUTOFF * TIME_BUDGET:
-                    break                 # not enough time left to finish another round
 
         # alpha_beta raised SearchTimeout cuz we ran out of time in the middle of a round
         except SearchTimeout:
