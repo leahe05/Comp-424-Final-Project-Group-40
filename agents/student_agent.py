@@ -3,6 +3,7 @@ from agents.agent import Agent
 from store import register_agent
 from helpers import (Move, get_valid_moves, execute_move, check_winner,
                      check_endgame, random_move, copy_state, top_view)
+from helpers import state_key             # for TT
 from helpers import LINES                 # all the winning lines, used in the eval func this is for P2 so for the placeholder for eval func and ordering
 from constants import *
 import numpy as np
@@ -13,6 +14,12 @@ TIME_BUDGET = 1.7         # seconds we allow ourselves per move (the limit is 2.
 MAX_DEPTH = 20             # safety cap on iterative deepening
 WIN_SCORE = 1000000000     # score of a won position (plus the depth left, so faster wins score higher)
 INF = float("inf")
+
+# TT transposition table = a dict that remembers positions we already searched during a move(not in between depth)
+
+TT_EXACT = 0   # we explored everything and the we know the max is axactly that
+TT_LOWER = 1   # score is at least value (we pruned because value >= beta)
+TT_UPPER = 2   # same logic as lower but for min
 
 
 class SearchTimeout(Exception):
@@ -106,8 +113,11 @@ LINE_WEIGHTS = (0, 1, 10, 100, 1000)   # value of a line holding 0..4 of one pla
 #            score -= LINE_WEIGHTS[opp_count]
 
 
-def evaluate(own, sz, reserves, player, opponent): # we no longer call the board we call our lists
+#  my_turn = True if player moves next from this position (needed for ideas 1 and 2 below)
+def evaluate(own, sz, reserves, player, opponent, my_turn=True): # we no longer call the board we call our lists
     score = 0
+    my_threats = 0      # number of lines where we are one piece from winning
+    opp_threats = 0     # same for the opponent
 
     for line in FLAT_LINES: #we now iterate over winning lines represented by flat indices instead of coordinate tuple
         opp_count = 0
@@ -135,8 +145,10 @@ def evaluate(own, sz, reserves, player, opponent): # we no longer call the board
 
         if ((plyr_count == WIN_LENGTH - 1) and (opp_large == False)): # high win. Lea: I changed it to dynamic win length it migth be useless but its mroe intuitive
             score += 100000
+            my_threats += 1                 # SMART: count our threats
         elif ((opp_count == WIN_LENGTH - 1) and (plyr_large == False)): # high risk
             score -= 100000
+            opp_threats += 1                # SMART: count their threats
 
         if (opp_count == WIN_LENGTH - 2):
             score -= 1000
@@ -157,6 +169,21 @@ def evaluate(own, sz, reserves, player, opponent): # we no longer call the board
     plyr_large_res = int(reserves[player, LARGE])
     opp_large_res = int(reserves[opponent, LARGE])
     score += 25 * (plyr_large_res - opp_large_res)
+
+    #added this 
+    #idea 1: whoever moves next and has a threat (one piece from winning) just finishes it
+    # so that's almost a win for them a threat of the side that just moved can still be blocked
+    if my_turn and my_threats > 0:
+        score += 500000
+    elif not my_turn and opp_threats > 0:
+        score -= 500000
+
+    # idea 2: double threat.  if the side nt moving next has 2+ threats,
+    # the mover can only block one of them with a single move
+    elif not my_turn and my_threats >= 2:
+        score += 300000
+    elif my_turn and opp_threats >= 2:
+        score -= 300000
 
     score = max(-(WIN_SCORE - 1), min(WIN_SCORE - 1, score)) # added this itll make the estimate strictly below winscore so a high guess is never mistaken for a force win
 
@@ -187,6 +214,7 @@ class StudentAgent(Agent):
         self.opp = 0
         self.deadline = 0.0
         self.nodes = 0
+        self.tt = {}                      #I added a transportation table, trading space for speed(emptied at the start of every move)
 
         # stats from the last move for benchmarking
         self.last_depth = 0               # deepest search depth that fully finished
@@ -209,9 +237,23 @@ class StudentAgent(Agent):
         self.me = player
         self.opp = opponent
         self.deadline = start + TIME_BUDGET
+     
+        self.tt.clear()#empties TT (during actual game tunrs not between depths)
         return self.iterative_deepening(board, reserves, start)
 
-    # ================================================================= alpha beta (the actual dfs)
+
+      # TTsaves the result of alpha beta search into the TT after finished exploring a node
+    def tt_store(self, key, depth, value, alpha0, beta0, best_move):
+        if value <= alpha0: #alpha0 is og alpha
+            flag = TT_UPPER       
+        elif value >= beta0:
+            flag = TT_LOWER       
+        else:
+            flag = TT_EXACT       
+        self.tt[key] = (depth, value, flag, best_move)
+    
+
+    #alpha-beta (the actual DFS)
     def alpha_beta(self, board, reserves, depth, alpha, beta, maximizing):
         
         #2 sec move limit 
@@ -235,9 +277,31 @@ class StudentAgent(Agent):
 
         # if no one won have i reached my search limit
         if depth == 0: #if yes estimate how good the positon is
-            return evaluate(own, sz, reserves, self.me, self.opp)
+            return evaluate(own, sz, reserves, self.me, self.opp, my_turn=maximizing)# added the myturn
 
-        #  max node our turn, we pick the HIGHEST score
+        # TT  have we already searched this exact position?
+        if maximizing:
+            key = state_key(board, reserves, self.me) #TT we generate a key thats hte current game state (python dic)
+        else:
+            key = state_key(board, reserves, self.opp)
+        tt_move = None
+        entry = self.tt.get(key)
+        if entry is not None: #if we have this positon in the TT
+            e_depth, e_value, e_flag, e_move = entry
+            tt_move = e_move                              
+            if e_depth >= depth:  #if hte depth is shallower than what we found before we can potentially skip search, (cant be deeper cuz these are results worth udpating)                       
+                if e_flag == TT_EXACT:
+                    return e_value                       
+                if e_flag == TT_LOWER and e_value >= beta: #if actual beta is <= the stored one we can prune immediatly if not we cant so just proceed with normal aplha beta
+                    return e_value                      
+                if e_flag == TT_UPPER and e_value <= alpha:#same logic but inversed
+                    return e_value                       
+
+        alpha0 = alpha    #store og alpha                             
+        beta0 = beta      # store og beta               
+        best_move_here = None #we havent explored anything yer                          
+
+        #  max node our turn, we pick the highest score
         if maximizing:
             best_value= -INF
 
@@ -247,6 +311,11 @@ class StudentAgent(Agent):
 
             ordered = order_moves(board, reserves, self.me, moves) # the ordering that person 2 need to implement
 
+            #was here previously as well, move the best move last time first
+            if tt_move is not None and tt_move in ordered:
+                ordered.remove(tt_move)
+                ordered.insert(0, tt_move)
+
             #actual alpha beta algorithm
             for move in ordered:
                 apply_move(board, reserves, self.me, move)    # play the move
@@ -255,12 +324,14 @@ class StudentAgent(Agent):
 
                 if value > best_value:
                     best_value = value
+                    best_move_here = move                 # TT remember the move responsible for that highest score
                 if best_value > alpha:
                     alpha = best_value
 
                 if alpha >= beta:
                     break                                 # prune: the opponent will never allow this
 
+            self.tt_store(key, depth, best_value, alpha0, beta0, best_move_here)   # save the result
             return best_value
 
         #  mins move, mirrors MAX but its MIN
@@ -273,6 +344,11 @@ class StudentAgent(Agent):
 
             ordered = order_moves(board, reserves, self.opp, moves)
 
+          
+            if tt_move is not None and tt_move in ordered:
+                ordered.remove(tt_move)
+                ordered.insert(0, tt_move)
+
             for move in ordered:
                 apply_move(board, reserves, self.opp, move)   # play the move
                 value = self.alpha_beta(board, reserves, depth - 1, alpha, beta, True)
@@ -280,14 +356,17 @@ class StudentAgent(Agent):
 
                 if value < best_value:
                     best_value = value
+                    best_move_here = move               
                 if best_value < beta:
                     beta = best_value
 
                 if alpha >= beta:
                     break                                 # prune: we will never allow this
 
+            self.tt_store(key, depth, best_value, alpha0, beta0, best_move_here)   
             return best_value
 
+  
     
     def alpha_beta_limited(self, board, reserves, moves, limit): # gives you best move and score so it applies alpha beta at each of its branches
    
@@ -321,7 +400,7 @@ class StudentAgent(Agent):
 
         # if we somehow have no legal moves
         if not moves:                  
-            # just return any move so step() doesnt crash this shoudl lowkey be dead code but its liek an extrea precaustion
+            #just return any move so step() doesnt crash this shoudl lowkey be dead code but its liek an extrea precaustion
             return random_move(board, reserves, self.me)
 
 
@@ -330,7 +409,7 @@ class StudentAgent(Agent):
         completed_limit = 0
         self.nodes = 0
 
-        # everything in "try" can get cut off by SearchTimeout, alpha_beta raises it
+        # everything in try can get cut off by SearchTimeout
         try:
      
             for limit in range(1, MAX_DEPTH + 1):
