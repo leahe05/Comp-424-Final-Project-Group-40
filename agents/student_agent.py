@@ -28,6 +28,7 @@ LINE_WEIGHTS = (0, 1, 10, 100, 1000)   # value of a line holding 0..4 of one pla
 #            score -= LINE_WEIGHTS[opp_count]
 
 def evaluate(board, reserves, player, opponent):
+  # score_board
       owners, sizes = top_view(board)
       score = 0
 
@@ -97,64 +98,105 @@ def evaluate(board, reserves, player, opponent):
 
 
 # attepmt 2 too sleepy to test rn will check in 8 hours bye
+# ok back
 def score_move(move, player, opponent, owners, sizes):
+  
+    # score in terms of move priority, not goodness
+  
     score = 0
     dest_row, dest_col = move.dest
     piece_size = move.size
     dest_owner = owners[dest_row, dest_col]
     dest_size = sizes[dest_row, dest_col]
-  
 
+    # assuming we input the legal moves
     if dest_owner == opponent:
-        score += 500
-        if piece_size == LARGE: 
-            score += 100
+      score += 500
+      if piece_size == MEDIUM: # <- idk does this make sense
+        score += 250
+      elif piece_size == LARGE: # <- come here
+        score += 100
 
     # dest line val & lifting from src line penalty
     for line in LINES[WIN_LENGTH]:
-        if any(owners[r, c] == OBSTACLE for r, c in line):
-            continue
+        if any(owners[row, col] == OBSTACLE for row, col in line):
+          continue
+
+        opp_large = False
 
         if (dest_row, dest_col) in line:
-            plyr_count = sum(1 for r, c in line if owners[r, c] == player)
-            opp_count = sum(1 for r, c in line if owners[r, c] == opponent)
-            opp_large = any(
-                owners[r, c] == opponent and sizes[r, c] == LARGE for r, c in line
-            )
+          for r, c in line:
+            if owners[r, c] == player:
+              plyr_count += 1
+            elif owners[r, c] == opponent:
+              opp_count += 1
+              if sizes[r, c] == LARGE:
+                opp_large = True
 
-            if not opp_large:
-                if plyr_count == 3:
-                    score += 5000
-                elif plyr_count == 2:
-                    score += 500
-                elif plyr_count == 1:
-                    score += 50
+          if not opp_large: 
+            if plyr_count == 3:
+              score += 5000
+            elif plyr_count == 2:
+              score += 500
+            elif plyr_count == 1:
+              score += 50
 
             if opp_count == 3:
-                score += 4000
+              score += 4000
             elif opp_count == 2:
-                score += 500
+              score += 400
+            elif opp_count == 1:
+              score += 40
+          else:
+            if plyr_count == 3:
+              score += 400
+            elif plyr_count == 2:
+              score += 40
+            elif plyr_count == 1:
+              score += 10
 
+            if opp_count == 3:
+              score += 5000
+            elif opp_count == 2:
+              score += 500
+            elif opp_count == 1:
+              score += 50
+
+        # if moving from tile & not reserve, need line penalty
+        # for every line that the source tile is part of
         if move.src is not None:
-            row_src, col_src = move.src
-            if (row_src, col_src) in line and owners[row_src, col_src] == player:
-                lsrc_opp_count = sum(1 for row, col in line if owners[row, col] == opponent)
-                lsrc_plyr_count = sum(1 for row, col in line if owners[row, col] == player)
-                if lsrc_plyr_count >= 2:
+          row_src, col_src = move.src
+          if (row_src, col_src) in line:
+            for r, c in line:
+              if owners[r, c] == player:
+                lsrc_plyr_count += 1
+              elif owners[r, c] == opponent:
+                lsrc_opp_count += 1
+              if sizes[r, c] == LARGE:
+                lsrc_opp_large = True
+
+            if _placement_ok((board, reserves, player, move):
+                # possibly put large check
+            
+              if lsrc_plyr_count >= 2:
                     score -= 250
                 if lsrc_opp_count >= 2:
                     score -= 300
+            else: 
+              score -= 100000
+              # adjust this: unless we're putting it on the same line again
 
+  # from reserve
     if move.src is None:
-        score += 80
+        score += 100
         if piece_size == SMALL:
-            score += 25
+            score += 50
         elif piece_size == MEDIUM:
-            score += 15
+            score += 25
     else:
-        score -= 20
+        score -= 25
 
-    if dest_owner == player and dest_size < piece_size:
+    if dest_owner == player and dest_size < piece_size: # uhhhh come back
         score += 60
 
     return score
