@@ -94,19 +94,97 @@ def evaluate(board, reserves, player, opponent):
       else:
         return new_score
         """
-          
+
+
+# attepmt 2 too sleepy to test rn will check in 8 hours bye
+def score_move(move, player, opponent, owners, sizes):
+    score = 0
+    dest_row, dest_col = move.dest
+    piece_size = move.size
+    dest_owner = owners[dest_row, dest_col]
+    dest_size = sizes[dest_row, dest_col]
+  
+
+    if dest_owner == opponent:
+        score += 500
+        if piece_size == LARGE: 
+            score += 100
+
+    # dest line val & lifting from src line penalty
+    for line in LINES[WIN_LENGTH]:
+        if any(owners[r, c] == OBSTACLE for r, c in line):
+            continue
+
+        if (dest_row, dest_col) in line:
+            plyr_count = sum(1 for r, c in line if owners[r, c] == player)
+            opp_count = sum(1 for r, c in line if owners[r, c] == opponent)
+            opp_large = any(
+                owners[r, c] == opponent and sizes[r, c] == LARGE for r, c in line
+            )
+
+            if not opp_large:
+                if plyr_count == 3:
+                    score += 5000
+                elif plyr_count == 2:
+                    score += 500
+                elif plyr_count == 1:
+                    score += 50
+
+            if opp_count == 3:
+                score += 4000
+            elif opp_count == 2:
+                score += 500
+
+        if move.src is not None:
+            row_src, col_src = move.src
+            if (row_src, col_src) in line and owners[row_src, col_src] == player:
+                lsrc_opp_count = sum(1 for row, col in line if owners[row, col] == opponent)
+                lsrc_plyr_count = sum(1 for row, col in line if owners[row, col] == player)
+                if lsrc_plyr_count >= 2:
+                    score -= 250
+                if lsrc_opp_count >= 2:
+                    score -= 300
+
+    if move.src is None:
+        score += 80
+        if piece_size == SMALL:
+            score += 25
+        elif piece_size == MEDIUM:
+            score += 15
+    else:
+        score -= 20
+
+    if dest_owner == player and dest_size < piece_size:
+        score += 60
+
+    return score
+
+def order_moves(board, reserves, player, moves):
+    if (len(moves) <= 1):
+        return moves
+
+    if player == 1:
+      opponent = 2 
+    else:
+      opponent = 1
+      
+    owners, sizes = top_view(board)
+
+    return sorted(moves, key=lambda m: score_move(m, player, opponent, owners, sizes), reverse=True)
+
+'''
 def order_moves(board, reserves, player, moves):
     """PLACEHOLDER move ordering (Person 2 replaces this).
 
     Return `moves` sorted best-first. Better ordering = more alpha-beta cutoffs = deeper search.
     """
     ms = get_valid_moves(board, reserves, player) 
-    curr_score = self.score_board(board, reserves, player, opponent);
+    curr_score = score_board(board, reserves, player, opponent);
     #moves = sorted(ms, key=lambda m: self.score_move(board, reserves, player, opponent, m, curr_score), reverse=True)
     moves = sorted(ms, key=lambda m: evaluate(board, reserves, player, opponent), reverse=True)
 
     return moves
-
+'''
 
 # =====================================================================  lea - added the prentend moves for alpha beta 
 def apply_move(board, reserves, player, move):
