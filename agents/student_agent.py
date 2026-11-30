@@ -8,6 +8,8 @@ from constants import *
 import numpy as np
 import time
 
+from helpers import has_line  
+
 #added variables we need
 TIME_BUDGET = 1.8          # seconds we allow ourselves per move (the limit is 2.0 s, 0.2 s safety margin  i should ask TA id 1.8 is better than 1.5               
 MAX_DEPTH = 20             # safety cap on iterative deepening
@@ -99,7 +101,7 @@ def evaluate(board, reserves, player, opponent):
 
 # attepmt 2 too sleepy to test rn will check in 8 hours bye
 # ok back
-def score_move(move, player, opponent, owners, sizes):
+def score_move(move, player, opponent, owners, sizes, board):
   
     # score in terms of move priority, not goodness
   
@@ -112,9 +114,9 @@ def score_move(move, player, opponent, owners, sizes):
     # assuming we input the legal moves
     if dest_owner == opponent:
       score += 500
-      if piece_size == MEDIUM: # <- idk does this make sense
+      if piece_size == MEDIUM: 
         score += 250
-      elif piece_size == LARGE: # <- come here
+      elif piece_size == LARGE: 
         score += 100
 
     # dest line val & lifting from src line penalty
@@ -125,6 +127,8 @@ def score_move(move, player, opponent, owners, sizes):
         opp_large = False
 
         if (dest_row, dest_col) in line:
+          plyr_count = 0
+          opp_count = 0
           for r, c in line:
             if owners[r, c] == player:
               plyr_count += 1
@@ -165,26 +169,39 @@ def score_move(move, player, opponent, owners, sizes):
         # if moving from tile & not reserve, need line penalty
         # for every line that the source tile is part of
         if move.src is not None:
-          row_src, col_src = move.src
-          if (row_src, col_src) in line:
-            for r, c in line:
-              if owners[r, c] == player:
-                lsrc_plyr_count += 1
-              elif owners[r, c] == opponent:
-                lsrc_opp_count += 1
-              if sizes[r, c] == LARGE:
-                lsrc_opp_large = True
+            row_src, col_src = move.src
+            if (row_src, col_src) in line:
+                lsrc_plyr_count = 0
+                lsrc_opp_count = 0
+                lsrc_opp_large = False
+              
+                for r, c in line:
+                    if owners[r, c] == player:
+                        lsrc_plyr_count += 1
+                    elif owners[r, c] == opponent:
+                        lsrc_opp_count += 1
+                        if sizes[r, c] == LARGE:
+                            lsrc_opp_large = True
 
-            if _placement_ok((board, reserves, player, move):
-                # possibly put large check
-            
-              if lsrc_plyr_count >= 2:
+                if lsrc_plyr_count >= 2:
                     score -= 250
                 if lsrc_opp_count >= 2:
                     score -= 300
-            else: 
-              score -= 100000
-              # adjust this: unless we're putting it on the same line again
+                  
+    if move.src is not None:
+        row_src, col_src = move.src
+        lifted_owners = owners.copy()
+        lifted_owners[row_src, col_src] = EMPTY
+        for below_size in range(piece_size - 1, -1, -1):
+            below_owner = board[row_src, col_src, below_size]
+          
+            if below_owner in (PLAYER_1, PLAYER_2):
+                lifted_owners[row_src, col_src] = below_owner
+                break
+
+        if has_line(lifted_owners, opponent):
+            score -= 100000
+             
 
   # from reserve
     if move.src is None:
@@ -195,9 +212,6 @@ def score_move(move, player, opponent, owners, sizes):
             score += 25
     else:
         score -= 25
-
-    if dest_owner == player and dest_size < piece_size: # uhhhh come back
-        score += 60
 
     return score
 
@@ -212,7 +226,7 @@ def order_moves(board, reserves, player, moves):
       
     owners, sizes = top_view(board)
 
-    return sorted(moves, key=lambda m: score_move(m, player, opponent, owners, sizes), reverse=True)
+    return sorted(moves, key=lambda m: score_move(m, player, opponent, owners, sizes, board), reverse=True)
 
 '''
 def order_moves(board, reserves, player, moves):
