@@ -229,7 +229,7 @@ def evaluate(own, sz, reserves, player, opponent, my_turn=True): # we no longer 
     # alanur added v  
     repet = SEEN.get(curr_state_key(own, sz, reserves), 0)
     if repet and score >= 0:
-        score -= REPEAT_PENALTY * n
+        score -= REPEAT_PENALTY * repet
 
     score = max(-(WIN_SCORE - 1), min(WIN_SCORE - 1, score)) 
     return score
