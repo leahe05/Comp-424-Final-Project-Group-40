@@ -10,8 +10,10 @@ import constants                          # ALLOW_MOVES if True u can place a ne
 import numpy as np
 import time
 
+import random
+
 #added variables we need
-TIME_BUDGET = 1.7         # seconds we allow ourselves per move (the limit is 2.0 s, 0.2 s safety margin  i should ask TA id 1.8 is better than 1.5               
+TIME_BUDGET = 1.5         # seconds we allow ourselves per move (the limit is 2.0 s, 0.2 s safety margin  i should ask TA id 1.8 is better than 1.5               
 MAX_DEPTH = 20             # safety cap on iterative deepening
 WIN_SCORE = 1000000000     # score of a won position (plus the depth left, so faster wins score higher)
 INF = float("inf")
@@ -143,7 +145,7 @@ LINE_WEIGHTS = (0, 1, 10, 100, 1000)   # value of a line holding 0..4 of one pla
 
 # alanur added
 SEEN = {} 
-REPEAT_PENALTY = 3000
+REPEAT_PENALTY = 150000000
 
 def curr_state_key(own, sz, reserves):
     return (tuple(own), tuple(sz), reserves.tobytes())
@@ -226,11 +228,6 @@ def evaluate(own, sz, reserves, player, opponent, my_turn=True): # we no longer 
     elif my_turn and opp_threats >= 2:
         score -= 300000
 
-    # alanur added v  
-    repet = SEEN.get(curr_state_key(own, sz, reserves), 0)
-    if repet and score >= 0:
-        score -= REPEAT_PENALTY * repet
-
     score = max(-(WIN_SCORE - 1), min(WIN_SCORE - 1, score)) 
     return score
   
@@ -238,7 +235,7 @@ def evaluate(own, sz, reserves, player, opponent, my_turn=True): # we no longer 
 
 def order_moves(board, reserves, player, moves):
     opponent = 3 - player
-    own, _ = top_pieces(board)   # only the owners are needed here
+    own, sz = top_pieces(board)   # only the owners are needed here
 
     #one pass over the lines to mark the important cells
     my_win_cells = set()     # empty/coverable cells that would complete MY line
@@ -260,6 +257,7 @@ def order_moves(board, reserves, player, moves):
                 if own[i] != opponent:
                     opp_win_cells.add(i)
 
+
     #heuristic that assigns a priority score to a move based on how promising it looks
     # different from evaluate since this attributes scores to moves and evaluate does it for the entire board state
     def move_score(move):
@@ -276,7 +274,14 @@ def order_moves(board, reserves, player, moves):
             s -= 5                # placements before board moves (lifting a piece can uncover theirs)
         return s
 
-    return sorted(moves, key=move_score, reverse=True) # sorting based on this score 
+    ordered = sorted(moves, key=move_score, reverse=True) # sorting based on this score 
+    k = curr_state_key(own, sz, reserves)
+    state_repet = SEEN.get(k, 0)
+    if state_repet:
+        # and random.random() < min(1.0, 0.25 * state_repet):
+        ordered = ordered[min(state_repet, len(ordered)):]
+        #SEEN[k] = SEEN.get(k, 0) - 1
+    return ordered
 
 
 
@@ -572,5 +577,3 @@ class StudentAgent(Agent):
 
 
         
-  
-
