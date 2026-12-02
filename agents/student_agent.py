@@ -145,11 +145,11 @@ LINE_WEIGHTS = (0, 1, 10, 100, 1000)   # value of a line holding 0..4 of one pla
 SEEN = {} 
 REPEAT_PENALTY = 3000
 
-def state_key(own, sz, reserves):
+def curr_state_key(own, sz, reserves):
     return (tuple(own), tuple(sz), reserves.tobytes())
 
 def record_position(own, sz, reserves):
-    k = state_key(own, sz, reserves)
+    k = curr_state_key(own, sz, reserves)
     SEEN[k] = SEEN.get(k, 0) + 1
 
 
@@ -227,7 +227,7 @@ def evaluate(own, sz, reserves, player, opponent, my_turn=True): # we no longer 
         score -= 300000
 
     # alanur added v  
-    repet = SEEN.get(state_key(own, sz, reserves), 0)
+    repet = SEEN.get(curr_state_key(own, sz, reserves), 0)
     if repet and score >= 0:
         score -= REPEAT_PENALTY * n
 
