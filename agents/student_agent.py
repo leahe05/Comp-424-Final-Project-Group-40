@@ -288,6 +288,7 @@ class StudentAgent(Agent):
         """Set up your agent. This runs once per game, before the first move, and must finish
         within INIT_TIME_LIMIT seconds."""
         super().__init__()
+        SEEN.clear() # <- alanur added
 
         # attributes for the agent 
         self.name = "StudentAgent"
