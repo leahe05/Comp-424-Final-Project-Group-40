@@ -10,15 +10,15 @@ import constants                          # ALLOW_MOVES if True u can place a ne
 import numpy as np
 import time
 
-#added variables we need
-TIME_BUDGET = 1.7         # seconds we allow ourselves per move (the limit is 2.0 s, 0.2 s safety margin  i should ask TA id 1.8 is better than 1.5               
+# added variables we need
+TIME_BUDGET = 1.7         # seconds we allow ourselves per move (the limit is 2.0 s, 0.3 s safety margin) i should ask TA if 1.8 is better than 1.5               
 MAX_DEPTH = 20             # safety cap on iterative deepening
 WIN_SCORE = 1000000000     # score of a won position (plus the depth left, so faster wins score higher)
 INF = float("inf")
 
 # TT transposition table = a dict that remembers positions we already searched during a move(not in between depth)
 
-TT_EXACT = 0   # we explored everything and the we know the max is axactly that
+TT_EXACT = 0   # we explored everything and we know the max is exactly that
 TT_LOWER = 1   # score is at least value (we pruned because value >= beta)
 TT_UPPER = 2   # same logic as lower but for min
 
@@ -29,7 +29,7 @@ class SearchTimeout(Exception):
 
 # --------------------------------------------------------------------- helper func
 
-# flattening everything into indices cell by cell instead o a tuple (row col)
+# flattening everything into indices cell by cell instead of a tuple (row col)
 def build_flat_lines():
     flat_lines = []
 
@@ -47,12 +47,12 @@ def build_flat_lines():
 FLAT_LINES = build_flat_lines()
 
 
-#does the same job as top view , top piecse uses regular python lists instead 
-#the indices of the lists(own, sz) are teh board cell postion and the value 
-#is which player is on the cell for own and which size object is on the cell for sz
+# does the same job as top view , top_pieces uses regular python lists instead 
+# the indices of the lists(own, sz) are the board cell position and the value 
+# is which player is on the cell for own and which size object is on the cell for sz
 
-#accessing a flat python list using one index is cheaper than indexing a multidimensional numpy array
-#stead of performing several numpy operations to find the largest visible piece you simply loop through the 16 cells 
+# accessing a flat python list using one index is cheaper than indexing a multidimensional numpy array
+# instead of performing several numpy operations to find the largest visible piece you simply loop through the 16 cells 
 def top_pieces(board):
     own = [EMPTY] * 16
     sz = [-1] * 16
@@ -80,7 +80,7 @@ def find_winner(own, last_mover, other):
         if first != last_mover and first != other: # empty or obstacle: nobody can own this line
             continue
         for i in line:
-            if own[i] != first:                    # a cell that isn't theirs  line not complete
+            if own[i] != first:                    # a cell that isn't theirs, line not complete
                 break
         else:                                      # loop finished with no break = all cells are theirs
             if first == other:
@@ -88,7 +88,7 @@ def find_winner(own, last_mover, other):
             mover_won = True                       # keep looking the other player might also have a line
     return last_mover if mover_won else 0
 
- #pretends to play a move on the board Because alpha beta needs to pretend to play moves without actually changing the real game
+ # pretends to play a move on the board because alpha beta needs to pretend to play moves without actually changing the real game
 def apply_move(board, reserves, player, move):
     if move.src is None:                                  # placement from the reserve
         reserves[player, move.size] -= 1
@@ -96,7 +96,7 @@ def apply_move(board, reserves, player, move):
         board[move.src[0], move.src[1], move.size] = EMPTY
     board[move.dest[0], move.dest[1], move.size] = player
 
-#undo the move we pretended to make cuz we want the og board state 
+# undo the move we pretended to make cuz we want the og board state 
 def undo_move(board, reserves, player, move):
     board[move.dest[0], move.dest[1], move.size] = EMPTY
     if move.src is None:
@@ -104,14 +104,14 @@ def undo_move(board, reserves, player, move):
     else:
         board[move.src[0], move.src[1], move.size] = player
 
-# all of this is jsut faster move generation it deosnt cost anything===============================
-# since our agent use flattened cells ,instead of calculating the row and column every time we generate a move we can simply access them using this 
+# all of this is just faster move generation, it doesn't cost anything===============================
+# since our agent uses flattened cells, instead of calculating the row and column every time we generate a move we can simply access them using this 
 CELL_RC = []
 for row in range(BOARD_SIZE):
     for col in range(BOARD_SIZE):
         CELL_RC.append((row, col))     
 
-#eturns a list of all legal moves the current player can make in the current board state
+# returns a list of all legal moves the current player can make in the current board state
 def gen_moves(own, sz, reserves, player):
     moves = []
     res = reserves[player].tolist()                # how many small/medium/large pieces player has left
@@ -127,7 +127,7 @@ def gen_moves(own, sz, reserves, player):
     if not constants.ALLOW_MOVES:                  # rule says no moving pieces on the board
         return moves
 
-    #ach of player's top pieces to every other cell where it fits
+    # each of player's top pieces to every other cell where it fits
     for i in range(16):
         if own[i] != player:
             continue
@@ -153,15 +153,15 @@ def evaluate(own, sz, reserves, player, opponent, my_turn=True): # we no longer 
     my_threats = 0      # number of lines where we are one piece from winning
     opp_threats = 0     # same for the opponent
 
-    for line in FLAT_LINES: #we now iterate over winning lines represented by flat indices instead of coordinate tuple
+    for line in FLAT_LINES: # we now iterate over winning lines represented by flat indices instead of coordinate tuple
         opp_count = 0
         plyr_count = 0
         opp_large = False
         plyr_large = False
         blocked = False
 
-        for i in line:# since each cell is now represented by a single index we no longer need separate row and col variables
-            if own[i] == OBSTACLE: #same change here
+        for i in line: # since each cell is now represented by a single index we no longer need separate row and col variables
+            if own[i] == OBSTACLE: # same change here
                 blocked = True
                 break
 
@@ -177,7 +177,7 @@ def evaluate(own, sz, reserves, player, opponent, my_turn=True): # we no longer 
         if blocked:
             continue
 
-        if ((plyr_count == WIN_LENGTH - 1) and (opp_large == False)): # high win. Lea: I changed it to dynamic win length it migth be useless but its mroe intuitive
+        if ((plyr_count == WIN_LENGTH - 1) and (opp_large == False)): # high win. Lea: I changed it to dynamic win length it might be useless but it's more intuitive
             score += 100000
             my_threats += 1                 # SMART: count our threats
         elif ((opp_count == WIN_LENGTH - 1) and (plyr_large == False)): # high risk
@@ -187,16 +187,16 @@ def evaluate(own, sz, reserves, player, opponent, my_turn=True): # we no longer 
         if (opp_count == WIN_LENGTH - 2):
             score -= 3000   # was 1000, 3000 won more games in testing (41W vs 28W over 80 games vs the original agent)
         if (plyr_count == WIN_LENGTH - 2): # cancel out if equal
-            score += 3000  #was 1000
+            score += 3000  # was 1000
 
-        if WIN_LENGTH == 4: # this lies to 4 in a row games cuz in a 3 in a row game 1 piece is already the winlength -2 which is above but this might ebe useless better safe than sorry
+        if WIN_LENGTH == 4: # this applies to 4 in a row games cuz in a 3 in a row game 1 piece is already the winlength -2 which is above but this might be useless better safe than sorry
             if (opp_count == 1):
                 score -= 100
             if (plyr_count == 1): # cancel out if equal
                 score += 100
 
         if ((plyr_large == True) and (opp_large == False)):
-            score += 100 # i changed it from 10k to 100 cuz it was worht more than 2 piece in a line, teh agent would have overwhelming incentive to deploy large pieces early even if its not strategically necessary 
+            score += 100 # i changed it from 10k to 100 cuz it was worth more than 2 piece in a line, the agent would have overwhelming incentive to deploy large pieces early even if its not strategically necessary 
         elif ((opp_large == True) and (plyr_large == False)):
             score -= 100
 
@@ -204,22 +204,22 @@ def evaluate(own, sz, reserves, player, opponent, my_turn=True): # we no longer 
     opp_large_res = int(reserves[opponent, LARGE])
     score += 25 * (plyr_large_res - opp_large_res)
 
-    #added this 
-    #idea 1: whoever moves next and has a threat (one piece from winning) just finishes it
+    # added this 
+    # idea 1: whoever moves next and has a threat (one piece from winning) just finishes it
     # so that's almost a win for them a threat of the side that just moved can still be blocked
     if my_turn and my_threats > 0:
         score += 500000
     elif not my_turn and opp_threats > 0:
         score -= 500000
 
-    # idea 2: double threat.  if the side nt moving next has 2+ threats
+    # idea 2: double threat.  if the side not moving next has 2+ threats
     # the mover can only block one of them with a single move
     elif not my_turn and my_threats >= 2:
         score += 300000
     elif my_turn and opp_threats >= 2:
         score -= 300000
 
-    score = max(-(WIN_SCORE - 1), min(WIN_SCORE - 1, score)) # added this itll make the estimate strictly below winscore so a high guess is never mistaken for a force win
+    score = max(-(WIN_SCORE - 1), min(WIN_SCORE - 1, score)) # added this, it'll make the estimate strictly below winscore so a high guess is never mistaken for a force win
 
     return score
 
@@ -228,9 +228,9 @@ def order_moves(board, reserves, player, moves):
     opponent = 3 - player
     own, _ = top_pieces(board)   # only the owners are needed here
 
-    #one pass over the lines to mark the important cells
+    # one pass over the lines to mark the important cells
     my_win_cells = set()     # empty/coverable cells that would complete MY line
-    opp_win_cells = set()    # cells that would complete opponants line (so we should block there)
+    opp_win_cells = set()    # cells that would complete the opponent's line (so we should block there)
     for line in FLAT_LINES:
         mine = 0
         theirs = 0
@@ -248,7 +248,7 @@ def order_moves(board, reserves, player, moves):
                 if own[i] != opponent:
                     opp_win_cells.add(i)
 
-    #heuristic that assigns a priority score to a move based on how promising it looks
+    # heuristic that assigns a priority score to a move based on how promising it looks
     # different from evaluate since this attributes scores to moves and evaluate does it for the entire board state
     def move_score(move):
         dest = move.dest[0] * BOARD_SIZE + move.dest[1]   # same cell numbering as FLAT_LINES
@@ -256,7 +256,7 @@ def order_moves(board, reserves, player, moves):
         if dest in my_win_cells:
             s += 10000            # wins right now
         if dest in opp_win_cells:
-            s += 5000             #blocks their win
+            s += 5000             # blocks their win
         if own[dest] == opponent:
             s += 100              # covers an opponent piece (takes it out of all its lines)
         s += move.size * 10       # bigger pieces first (a large can't be covered)
@@ -283,10 +283,10 @@ class StudentAgent(Agent):
         self.opp = 0
         self.deadline = 0.0
         self.nodes = 0
-        self.tt = {}  #I added a transportation table, trading space for speed(emptied at the start of every move)
+        self.tt = {}  # I added a transposition table, trading space for speed(emptied at the start of every move)
 
-        # A killer move is a move that caused alpha beta pruning rpreviously at a particular level of the search tree
-        #we store two killer moves per ply so that if one move is illegal or fails to prune in another position we can have another promising move to try , two is standard in most cases i reserached
+        # A killer move is a move that caused alpha beta pruning previously at a particular level of the search tree
+        # we store two killer moves per ply so that if one move is illegal or fails to prune in another position we can have another promising move to try , two is standard in most cases i researched
         self.killers = []
         for ply in range(MAX_DEPTH + 2):      # +2 so every ply the search can reach has a slot
             self.killers.append([None, None])
@@ -314,7 +314,7 @@ class StudentAgent(Agent):
         self.opp = opponent
         self.deadline = start + TIME_BUDGET
      
-        self.tt.clear()#empties TT (during actual game tunrs not between depths)
+        self.tt.clear() # empties TT (during actual game turns not between depths)
         # This resets killer moves at the beginning of every actual game turn
         self.killers = []
         for ply in range(MAX_DEPTH + 2):
@@ -322,9 +322,9 @@ class StudentAgent(Agent):
         return self.iterative_deepening(board, reserves, start)
 
 
-      # TTsaves the result of alpha beta search into the TT after finished exploring a node
+      # TT saves the result of alpha beta search into the TT after finished exploring a node
     def tt_store(self, key, depth, value, alpha0, beta0, best_move):
-        if value <= alpha0: #alpha0 is og alpha
+        if value <= alpha0: # alpha0 is og alpha
             flag = TT_UPPER       
         elif value >= beta0:
             flag = TT_LOWER       
@@ -332,19 +332,19 @@ class StudentAgent(Agent):
             flag = TT_EXACT       
         self.tt[key] = (depth, value, flag, best_move)
 
-    #remembers a killer move
+    # remembers a killer move
     def add_killer(self, depth, move):
-        ply = self.root_limit - depth  #calculate which ply are we in
-        slot = self.killers[ply] #retrieve 2 killer move slot
-        if slot[0] != move: #condition just prevents us from storing the same move in both slots                     
+        ply = self.root_limit - depth  # calculate which ply are we in
+        slot = self.killers[ply] # retrieve the 2 killer move slots
+        if slot[0] != move: # condition just prevents us from storing the same move in both slots                     
             slot[1] = slot[0]                      
-            slot[0] = move  #puts the killer move in the slot             
+            slot[0] = move  # puts the killer move in the slot             
             # essentially discard older killer moves to prioritize the two most recently successful ones      
 
-    #This function moves legal killer moves to the front of the move list right after the TT move to increase the chances of pruning early
+    # This function moves legal killer moves to the front of the move list right after the TT move to increase the chances of pruning early
     def put_killers_first(self, ordered, depth, tt_move):
-        ply = self.root_limit - depth # which pair of killer moves to retreive
-        if tt_move is not None and ordered and ordered[0] == tt_move: #Check whether each killer move can be use
+        ply = self.root_limit - depth # which pair of killer moves to retrieve
+        if tt_move is not None and ordered and ordered[0] == tt_move: # Check whether each killer move can be used
             pos = 1                                
         else:
             pos = 0
@@ -356,10 +356,10 @@ class StudentAgent(Agent):
 
     
 
-    #alpha beta (the actual DFS)
+    # alpha beta (the actual DFS)
     def alpha_beta(self, board, reserves, depth, alpha, beta, maximizing):
         
-        #2 sec move limit 
+        # 2 sec move limit 
         self.nodes += 1
         if time.perf_counter()> self.deadline:
             raise SearchTimeout
@@ -370,40 +370,40 @@ class StudentAgent(Agent):
         else:
             just_moved = self.me
 
-        #changed the top view func to my helper func
+        # changed the top view func to my helper func
         own, sz = top_pieces(board)
         winner = find_winner(own, just_moved, 3 - just_moved)   # same rule as check_winner  but we used our own cuz its faster
         if winner == self.me:
-            return WIN_SCORE + depth                      # we won +depth cuz its makes you win faster
+            return WIN_SCORE + depth                      # we won +depth cuz it makes you win faster
         if winner == self.opp:
             return -(WIN_SCORE + depth)                   # they won
 
         # if no one won have i reached my search limit
-        if depth == 0: #if yes estimate how good the positon is
-            return evaluate(own, sz, reserves, self.me, self.opp, my_turn=maximizing)# added the myturn
+        if depth == 0: # if yes estimate how good the position is
+            return evaluate(own, sz, reserves, self.me, self.opp, my_turn=maximizing) # added the myturn
 
         # TT  have we already searched this exact position?
         if maximizing:
-            key = state_key(board, reserves, self.me) #TT we generate a key thats hte current game state (python dic)
+            key = state_key(board, reserves, self.me) # TT we generate a key that's the current game state (python dic)
         else:
             key = state_key(board, reserves, self.opp)
         tt_move = None
         entry = self.tt.get(key)
-        if entry is not None: #if we have this positon in the TT
+        if entry is not None: # if we have this position in the TT
             e_depth, e_value, e_flag, e_move = entry
             tt_move = e_move                              
-            if e_depth >= depth:  #if hte depth is shallower than what we found before we can potentially skip search, (cant be deeper cuz these are results worth udpating)                       
+            if e_depth >= depth:  # if the depth is shallower than what we found before we can potentially skip search, (cant be deeper cuz these are results worth updating)                       
                 if e_flag == TT_EXACT:
                     return e_value                       
-                if e_flag == TT_LOWER and e_value >= beta: #if actual beta is <= the stored one we can prune immediatly if not we cant so just proceed with normal aplha beta
+                if e_flag == TT_LOWER and e_value >= beta: # if actual beta is <= the stored one we can prune immediately if not we cant so just proceed with normal alpha beta
                     return e_value                      
-                if e_flag == TT_UPPER and e_value <= alpha:#same logic but inversed
+                if e_flag == TT_UPPER and e_value <= alpha: # same logic but reversed
                     return e_value                       
 
 
-        alpha0 = alpha    #store og alpha                             
+        alpha0 = alpha    # store og alpha                             
         beta0 = beta      # store og beta               
-        best_move_here = None #we havent explored anything yer                          
+        best_move_here = None # we haven't explored anything yet                          
 
         #  max node our turn, we pick the highest score
         if maximizing:
@@ -413,15 +413,15 @@ class StudentAgent(Agent):
             if not moves:                                 # no legal move = we lose (referee rule)
                 return -(WIN_SCORE + depth)
 
-            ordered = order_moves(board, reserves, self.me, moves) # the ordering that person 2 need to implement
+            ordered = order_moves(board, reserves, self.me, moves) # the ordering that person 2 needed to implement
 
-            #was here previously as well, move the best move last time first
+            # was here previously as well, move the best move last time first
             if tt_move is not None and tt_move in ordered:
                 ordered.remove(tt_move)
                 ordered.insert(0, tt_move)
             self.put_killers_first(ordered, depth, tt_move)   # try this level's killer moves right after the TT move
 
-            #actual alpha beta algorithm
+            # actual alpha beta algorithm
             for move in ordered:
                 apply_move(board, reserves, self.me, move)    # play the move
                 value = self.alpha_beta(board, reserves, depth - 1, alpha, beta, False)
@@ -509,7 +509,7 @@ class StudentAgent(Agent):
 
         # if we somehow have no legal moves
         if not moves:                  
-            #just return any move so step() doesnt crash this shoudl lowkey be dead code but its liek an extrea precaustion
+            # just return any move so step() doesnt crash this should lowkey be dead code but it's like an extra precaution
             return random_move(board, reserves, self.me)
 
 
@@ -533,10 +533,10 @@ class StudentAgent(Agent):
                         new_order.append(m)
                 ordered = new_order
 
-                #runnign the dfs(alpha beta pruning in this case) for iterative deepening 
+                # running the dfs(alpha beta pruning in this case) for iterative deepening 
                 best_move, best_score = self.alpha_beta_limited(board, reserves, ordered, limit)
 
-                completed_limit = limit   #only reached if this round finished in time
+                completed_limit = limit   # only reached if this round finished in time
 
                 if abs(best_score) >= WIN_SCORE:
                     break                 # found a forced win or loss going deeper won't change it
