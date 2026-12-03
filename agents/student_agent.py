@@ -250,13 +250,15 @@ def evaluate(own, sz, reserves, player, opponent, my_turn=True): # we no longer 
     return score
 
 
-def order_moves(board, reserves, player, moves):
+def order_moves(board, reserves, player, moves, own=None):
     """sorts moves so the most promising ones are searched first, which makes alpha beta prune more
-       takes: board, reserves, player - who is moving, moves - the list of legal moves
+       takes: board, reserves, player - who is moving, moves - the list of legal moves,
+              own - the owner list from top_pieces if we already have it (None = compute it here)
        returns: a new list with the same moves, best looking first"""
     
     opponent = 3 - player
-    own, _ = top_pieces(board)   # only the owners are needed here
+    if own is None:              # alpha_beta already computed own, so only scan the board if we didn't get it
+        own, _ = top_pieces(board)   # only the owners are needed here
 
     # one pass over the lines to mark the important cells
     my_win_cells = set()     # empty/coverable cells that would complete MY line
@@ -462,7 +464,7 @@ class StudentAgent(Agent):
             if not moves:                                 # no legal move = we lose (referee rule)
                 return -(WIN_SCORE + depth)
 
-            ordered = order_moves(board, reserves, self.me, moves) # the ordering that person 2 needed to implement
+            ordered = order_moves(board, reserves, self.me, moves, own) # the ordering that person 2 needed to implement
 
             # was here previously as well, move the best move last time first
             if tt_move is not None and tt_move in ordered:
@@ -497,7 +499,7 @@ class StudentAgent(Agent):
             if not moves:                                
                 return WIN_SCORE + depth
 
-            ordered = order_moves(board, reserves, self.opp, moves)
+            ordered = order_moves(board, reserves, self.opp, moves, own)
 
 
             if tt_move is not None and tt_move in ordered:
